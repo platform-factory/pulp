@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     # None of these change the image.
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', .github/workflows/age.yml, tests/age.py]
 
 concurrency:
   group: publish
