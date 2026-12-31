@@ -11,6 +11,6 @@ RUN apk upgrade --no-cache && pip uninstall -qy pip --root-user-action=ignore
 COPY --from=build /app /app
 COPY config/ /config/
 ENV PATH=/app/bin:/usr/local/bin:/usr/bin:/bin HOME=/tmp PYTHONDONTWRITEBYTECODE=1 \
-    DJANGO_SETTINGS_MODULE=pulpcore.app.settings PULP_SETTINGS=/config/settings.py
+    DJANGO_SETTINGS_MODULE=pulpcore.app.settings PULP_SETTINGS=/config/settings.py PYTHONPATH=/config/python
 USER 10001
 EXPOSE 24816 24817

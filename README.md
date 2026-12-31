@@ -15,8 +15,9 @@ named repositories ──> python-own ──┘
 The following points explain how Pulp handles packages:
 
 - **`python-proxy` copies public packages.** Pulp fetches a file from pypi.org the first time that a job asks for it. If pypi.org doesn't answer, Pulp serves the copies that it has, but each package takes a few seconds longer.
-- **`python-own` holds private packages.** Only the repositories that the platform names can publish, and only from their `main` branch.
+- **`python-own` holds private packages.** Only the repositories that the platform names can publish, and only from their `main` branch. They can add files, and nothing else.
 - **Nobody has a password.** A job signs in with the short-lived token that GitHub gives it. Pulp has no users.
+- **Pulp answers only the pages that jobs need**: the lists and the upload. [`config/python/pages.py`](config/python/pages.py) closes the rest.
 - **The lists come from Git.** Pulp makes them at every start, from [`config/setup.py`](config/setup.py).
 
 ## Repository contents
@@ -29,7 +30,7 @@ The following table describes the files and folders in this repository:
 | [`requirements.in`](requirements.in) | The two versions that we choose. |
 | [`requirements.txt`](requirements.txt) | Every package that those two need, each with its checksums. A tool writes this file. |
 | [`config/`](config/) | Pulp's settings, its package lists, and the script for the daily snapshot. |
-| [`tests/`](tests/) | The checks. `bash tests/check.sh` runs all of them. It needs Docker. |
+| [`tests/`](tests/) | The checks. `bash tests/check.sh` builds and tests the image, and needs Docker. `python3 tests/age.py` checks whether Pulp is too old. |
 
 ## Release an image
 

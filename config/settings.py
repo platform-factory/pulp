@@ -20,6 +20,9 @@ WORKING_DIRECTORY = "/data/tmp"
 FILE_UPLOAD_TEMP_DIR = "/data/tmp"
 STATIC_ROOT = "/tmp/static"
 
+# Every other page answers "not found". The lists and their rules are made by setup.py, not over the network.
+MIDDLEWARE = ["pages.OnlyThesePages", "dynaconf_merge"]
+
 # The only way to sign in is the short-lived token that GitHub gives a job. There are no users and no passwords.
 REST_FRAMEWORK__DEFAULT_AUTHENTICATION_CLASSES = ["pulpcore.app.workload_identity.authentication.WorkloadIdentityAuthentication"]
 AUTHENTICATION_BACKENDS = [
