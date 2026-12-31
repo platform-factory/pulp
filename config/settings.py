@@ -27,15 +27,19 @@ AUTHENTICATION_BACKENDS = [
     "pulpcore.app.workload_identity.backend.WorkloadIdentityBackend",
 ]
 READ = {"role": "core.rbaccontentguard_downloader", "scope": {"type": "object", "name": "own-files"}}
-PUBLISH = {"role": "python.pythonrepository_owner", "scope": {"type": "object", "name": "python-own"}}
+# setup.py makes this role. Pulp's own role for this list could also delete it.
+PUBLISH = {"role": "publisher", "scope": {"type": "object", "name": "python-own"}}
 WORKLOAD_IDENTITY = {"providers": {"github": {
     "issuer": GITHUB["issuer"],
     "jwks_url": GITHUB["keys"],
-    "audience": "packages",
+    # Each environment has its own, so a token for one is worth nothing in another.
+    "audience": GITHUB["audience"],
     "rules": [
         # Any job of our organization may download private packages.
         {"match": {"repository_owner_id": GITHUB["organization"]}, "grants": [READ]},
-        # Only a named repository may publish, and only from its main branch.
-        *({"match": {"repository_id": number, "ref": "refs/heads/main"}, "grants": [PUBLISH]} for number in GITHUB["publishers"]),
+        # Only a named repository may publish, and only from its main branch, after a push or when a person starts the job.
+        # Other events can run on main with code from outside it, such as pull_request_target.
+        *({"match": {"repository_id": number, "ref": "refs/heads/main", "event_name": event}, "grants": [PUBLISH]}
+          for number in GITHUB["publishers"] for event in ("push", "workflow_dispatch")),
     ],
 }}}

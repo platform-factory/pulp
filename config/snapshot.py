@@ -1,5 +1,6 @@
 """Ask Kubernetes for a snapshot of the disk, wait until it is usable, then delete all but the newest seven."""
 import json
+import os
 import ssl
 import time
 import urllib.request
@@ -25,7 +26,7 @@ name = time.strftime("packages-%Y%m%d-%H%M%S", time.gmtime())
 call("POST", body={
     "apiVersion": "snapshot.storage.k8s.io/v1", "kind": "VolumeSnapshot",
     "metadata": {"name": name, "labels": {"app.kubernetes.io/name": "packages"}},
-    "spec": {"volumeSnapshotClassName": "packages", "source": {"persistentVolumeClaimName": "packages"}},
+    "spec": {"volumeSnapshotClassName": "packages", "source": {"persistentVolumeClaimName": os.environ["PACKAGES_DISK"]}},
 })
 for _ in range(60):
     if usable(call("GET", "/" + name)):
@@ -35,7 +36,7 @@ else:
     raise SystemExit(f"{name} is not usable after 10 minutes. Nothing was deleted.")
 print("made", name)
 
-# The names sort by date. One that never became usable does not count as one of the seven.
+# One that a person made has no label, so it stays. The names sort by date. One that never became usable does not count as one of the seven.
 found = call("GET", "?labelSelector=app.kubernetes.io/name=packages")["items"]
 for snapshot in sorted(filter(usable, found), key=lambda item: item["metadata"]["name"])[:-KEEP]:
     call("DELETE", "/" + snapshot["metadata"]["name"])

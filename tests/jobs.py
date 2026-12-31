@@ -14,8 +14,13 @@ import urllib.request
 import uuid
 import zipfile
 
+import django
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
+
+django.setup()
+from pulp_python.app.models import PythonRepository  # noqa: E402
+from pulpcore.app.util import get_url  # noqa: E402
 
 INDEX, FILES = "http://127.0.0.1:24817", "http://127.0.0.1:24816"
 OWN = INDEX + "/pypi/python-own"
@@ -38,17 +43,17 @@ threading.Thread(target=http.server.HTTPServer(("127.0.0.1", 9000), Keys).serve_
 
 
 def token(signer=key, minutes=5, **claims):
-    body = {"iss": "https://issuer.test", "aud": "packages", "exp": int(time.time()) + minutes * 60, "sub": "test",
-            "ref": "refs/heads/main", "repository_owner_id": "999", "repository_id": "111", **claims}
+    body = {"iss": "https://issuer.test", "aud": "packages-test", "exp": int(time.time()) + minutes * 60, "sub": "test",
+            "ref": "refs/heads/main", "repository_owner_id": "999", "repository_id": "111", "event_name": "push", **claims}
     return jwt.encode(body, signer, "RS256", headers={"kid": KID})
 
 
-def send(url, secret=None, data=None, kind=None):
+def send(url, secret=None, data=None, kind=None, method=None):
     headers = {"Content-Type": kind} if kind else {}
     if secret:
         headers["Authorization"] = "Basic " + base64.b64encode(f"__token__:{secret}".encode()).decode()
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=30) as answer:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=30) as answer:
             return answer.status, answer.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
@@ -109,7 +114,8 @@ check("the named repository can publish", publish("1.0", token()), (200, 202))
 check("not without a token", publish("1.1", None), REFUSED)
 check("not from another repository", publish("1.1", token(repository_id="222")), REFUSED)
 check("not from another branch", publish("1.1", token(ref="refs/heads/x")), REFUSED)
-check("not with a token for another server", publish("1.1", token(aud="other")), REFUSED)
+check("not from a pull request, also when it runs on main", publish("1.1", token(event_name="pull_request_target")), REFUSED)
+check("not with a token for another environment", publish("1.1", token(aud="packages-other")), REFUSED)
 check("not with an old token", publish("1.1", token(minutes=-5)), REFUSED)
 check("not with a token that someone else signed", publish("1.1", token(signer=other)), REFUSED)
 file = listed("1.0")
@@ -117,6 +123,15 @@ check("the package is in the list, at the address of the files", file.startswith
 check("the organization's other jobs can download it", send(file, token(repository_id="222"))[0], (200,))
 check("nobody can without a token", send(file)[0], REFUSED)
 check("another organization cannot", send(file, token(repository_owner_id="1", repository_id="222"))[0], REFUSED)
+check("nor its description", send(file + ".metadata")[0], REFUSED)
+for page in ("/pypi/pf-demo/json/", "/rss/packages.xml", "/integrity/pf-demo/1.0/x/provenance/"):
+    check(f"the page {page.split('/')[1]} is closed", send(OWN + page)[0], REFUSED)
+check("a published file cannot be replaced", publish("1.0", token()), (400,))
+own = INDEX + get_url(PythonRepository.objects.get(name="python-own"))
+for what, path, body, method in (("delete the list", "", None, "DELETE"), ("change the list", "", {"description": "x"}, "PATCH"),
+                                 ("take a version out", "modify/", {"remove_content_units": ["*"]}, "POST")):
+    data = json.dumps(body).encode() if body else None
+    check(f"the named repository cannot {what}", send(own + path, token(), data, "application/json", method)[0], (403, 404))
 new = json.dumps({"name": "x", "url": "https://example.com"}).encode()
 check("a job cannot change the settings", send(INDEX + "/pulp/api/v3/remotes/python/python/", token(), new, "application/json")[0], REFUSED)
 check("a password does not work", send(INDEX + "/pulp/api/v3/users/", "password")[0], REFUSED)

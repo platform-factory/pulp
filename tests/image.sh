@@ -9,7 +9,7 @@ parts=(index files worker)
 finish() { docker rm -f "$name" "${parts[@]/#/$name-}" >/dev/null 2>&1 || true; docker volume rm "$name" >/dev/null 2>&1 || true; }
 trap finish EXIT
 fail() { echo "FAILED: $1" >&2; for part in "${parts[@]}"; do docker logs --tail 15 "$name-$part" >&2 || true; done; exit 1; }
-github='{"issuer":"https://issuer.test","keys":"http://127.0.0.1:9000/","organization":"999","publishers":["111"]}'
+github='{"issuer":"https://issuer.test","keys":"http://127.0.0.1:9000/","audience":"packages-test","organization":"999","publishers":["111"]}'
 
 # The same limits as in a cluster: one network for all parts, no writing outside the disk and /tmp, no special rights.
 locked=(--read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:mode=1777 -v "$name:/data")
@@ -21,7 +21,9 @@ start() {
     -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=pulp -e PGDATA=/data/database "$database" -c listen_addresses=127.0.0.1 >/dev/null
   docker run --rm "${ours[@]}" "$image" sh /config/keys.sh
   for _ in $(seq 60); do if docker exec "$name" pg_isready -q -h 127.0.0.1 -U pulp; then break; fi; sleep 1; done
-  docker run --rm "${ours[@]}" "$image" sh -ec 'pulpcore-manager migrate --noinput >/dev/null && python /config/setup.py' 2>&1 | grep -E 'made|kept|Error' || fail "the setup step failed"
+  local said
+  said=$(docker run --rm "${ours[@]}" "$image" sh -ec 'pulpcore-manager migrate --noinput >/dev/null && python /config/setup.py' 2>&1) || { tail -20 <<<"$said" >&2; fail "the setup step failed"; }
+  grep -E '^(made|kept)' <<<"$said"
   docker run -d --name "$name-index" "${ours[@]}" "$image" pulpcore-api -b 127.0.0.1:24817 -w 1 --timeout 90 >/dev/null
   docker run -d --name "$name-files" "${ours[@]}" "$image" pulpcore-content -b 127.0.0.1:24816 -w 1 --timeout 90 >/dev/null
   docker run -d --name "$name-worker" "${ours[@]}" "$image" pulpcore-worker >/dev/null
