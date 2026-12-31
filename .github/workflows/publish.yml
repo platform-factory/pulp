@@ -1,0 +1,24 @@
+name: Publish image
+on:
+  push:
+    branches: [main]
+    # None of these change the image.
+    paths-ignore: ['**.md']
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions: {}
+jobs:
+  # Builds and scans the Dockerfile, runs tests/image.sh, and uploads the image. The run's summary shows the tag.
+  publish:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: platform-factory/platform-workflows/.github/workflows/publish-service.yml@8d9f728aa47376c7248954cc729a31f7858d212e
+    with:
+      project: ${{ vars.GCP_IMAGE_PROJECT }}
+      provider: ${{ vars.GCP_IMAGE_PROVIDER }}
+      publisher: ${{ vars.GCP_IMAGE_PUBLISHER }}

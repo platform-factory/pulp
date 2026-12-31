@@ -1,0 +1,13 @@
+Platform Factory Pulp image
+Copyright 2026 thecloudgeek LLC
+
+Ronak Patel (thecloudgeek LLC) designed Platform Factory.
+The pattern, its architecture decision records, and its claims register
+originate at https://github.com/platform-factory/platform-factory.
+
+This repository holds settings only. The image that it builds contains Pulp,
+by the Pulp project's developers, which has its own licence
+(GPL-2.0-or-later). The image holds Pulp's complete Python source. The exact
+versions are in requirements.txt, and their sources are at:
+https://github.com/pulp/pulpcore
+https://github.com/pulp/pulp_python
